@@ -1,18 +1,88 @@
 # QQQ Volatility Forecasting
 
-โครงงานรายวิชา Machine Learning เรื่องการพยากรณ์ความผันผวนของกองทุน QQQ ในช่วง 5 วันทำการข้างหน้า จากข้อมูลราคารายวันย้อนหลัง 10 ปี (พ.ศ. 2559–2569 หรือ ค.ศ. 2016–2026) โจทย์ถูกตั้งไว้สองแบบ แบบแรกเป็น regression ซึ่งทำนายค่าความผันผวน (`target_volatility_5d`) แบบที่สองเป็น classification ซึ่งทำนายว่าช่วงข้างหน้าจะเป็นช่วงผันผวนสูงหรือไม่ (`target_high_volatility`)
+![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
+![pandas](https://img.shields.io/badge/pandas-data_pipeline-150458?logo=pandas&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-19_models-013243?logo=numpy&logoColor=white)
+![pytest](https://img.shields.io/badge/pytest-1%2C300%2B_tests-0A9EDC?logo=pytest&logoColor=white)
 
-คำถามหลักของงานคือ การตัดช่วงที่ราคากระชากแรง (spike) ออกจากข้อมูลฝึกช่วยให้โมเดลดีขึ้นหรือแย่ลง เราจึงฝึกโมเดลทุกตัวสองครั้ง ครั้งหนึ่งใช้ข้อมูลที่เก็บช่วง spike ไว้ (`with_spike`) อีกครั้งใช้ข้อมูลที่ตัดช่วงนั้นออก (`non_spike`) แล้ววัดผลบนข้อมูลทดสอบชุดเดียวกัน
+[ภาษาไทย](README.th.md)
 
-โมเดลทั้ง 19 ตัวเขียนขึ้นเองด้วย NumPy ส่วน scikit-learn และ XGBoost ใช้เพียงเป็นตัวอ้างอิงเพื่อยืนยันว่าโมเดลที่เขียนเองให้ผลตรงกัน
+**How much will the market move over the next five days?** This project turns 10 years of daily prices for QQQ, a fund that tracks the Nasdaq-100, into a checked dataset, then tests whether 19 machine learning models can answer that question better than a simple rule.
 
-ผู้จัดทำ: Chern, Phoom
+It predicts the size of price moves (volatility), not whether the price goes up or down.
 
-ผู้ที่ยังไม่คุ้นกับ machine learning ควรเริ่มอ่านจาก [`docs/guides/PROJECT_GUIDE_TH.md`](docs/guides/PROJECT_GUIDE_TH.md) ซึ่งอธิบายงานทั้งหมดตั้งแต่พื้นฐานและมีอภิธานศัพท์ท้ายเล่ม ส่วนรายงานฉบับสมบูรณ์อยู่ที่ [`deliverables/report.pdf`](deliverables/report.pdf)
+| 2,512 | 8 | 19 | 1 |
+|:---:|:---:|:---:|:---:|
+| trading days, 2016 to 2026 | features per day | models implemented in NumPy | reading of the test set for the main results |
 
-## ผลโดยสรุป
+**The short answer:** the best model scored 0.60 against 0.54 for the rule "the next five days will be like the last five". With this much data, that gap is too small to call a clear win.
 
-ข้อมูลชุด Test ถูกเปิดอ่านเพียงครั้งเดียว หลังจากล็อกโมเดลและการตั้งค่าทั้งหมดแล้ว ไม่มีการฝึกใหม่หรือเลือกโมเดลใหม่หลังเห็นผล ตารางด้านล่างสร้างจากไฟล์ผลโดยตรง
+[The data](#the-data) · [Pipeline](#the-data-pipeline) · [No data leakage](#how-data-leakage-is-prevented) · [Results](#results) · [Run it](#run-it) · [Limitations](#limitations) · [Team](#team)
+
+## The data
+
+![Volatility of the next five days from 2016 to 2026, split by time into train, validation and test, with peaks of 150% in March 2020 and 116% in April 2025](docs/images/volatility-timeline.png)
+
+Most weeks are calm and a few are extreme. The project asks two questions about each day:
+
+- **Regression:** what will the volatility of the next five days be?
+- **Classification:** will it be high, meaning above 25.3%? That line is the top quarter of the training period.
+
+It also asks one research question: **does removing extreme days (spikes) from the training data help?** Every model is trained twice, with and without them.
+
+## The data pipeline
+
+```mermaid
+flowchart TD
+    RAW[("Raw snapshot<br/>2,512 days")] --> CLEAN["Check and clean<br/>stop if the SHA-256 changed"]
+    CLEAN --> FEAT["Build 8 features from past days<br/>and the target from the next 5"]
+    FEAT --> SPLIT["Split by time and label<br/>70 / 15 / 15, 5-day gaps"]
+    SPLIT --> A[("Train with spikes<br/>1,733 rows")]
+    SPLIT -->|remove spikes| B[("Train without spikes<br/>1,520 rows")]
+    SPLIT --> E[("Validation 371 rows<br/>Test 373 rows")]
+    A --> ML["19 models"]
+    B --> ML
+    E --> ML
+```
+
+Two commands build everything from the raw file to the model inputs, in about 10 seconds on a desktop PC.
+
+| Decision | Why |
+|---|---|
+| The raw file is committed with a SHA-256 fingerprint | Nasdaq only serves a rolling 10-year window, so the same file cannot be downloaded again |
+| The fingerprint is checked before the first step and after the last | A changed input stops the run instead of quietly changing the results |
+| All output paths are checked before anything is written | A wrong path cannot overwrite the raw data |
+| Existing outputs are replaced only with `--overwrite-generated` | A rerun is always deliberate |
+| Models check the fingerprint of the datasets they load | A model cannot train on data that differs from the approved version |
+
+Running the pipeline twice gives byte-identical files. The details, including every column, are in [**Data pipeline**](docs/DATA_PIPELINE.md).
+
+## How data leakage is prevented
+
+Leakage means the model sees information it would not have on the day of the forecast. It makes results look good and then fail in real use.
+
+![Top: each row uses features from day t and earlier, and a target from the next five days. Bottom: five unused days separate Train from Validation](docs/images/row-and-gap.png)
+
+- The split follows time and is never shuffled.
+- Five days are dropped between sets, because each target looks five days ahead.
+- Thresholds and scaling are learned from Train only.
+- The models and settings were locked before the test set was opened, and the code refuses a second reading unless a written reason is given.
+- Tests check these rules. One rebuilds the features on shortened histories and confirms that later prices never change earlier values.
+
+## Results
+
+![Average precision of 13 classifiers and two baselines on the test set. The MLP scores 0.60 and the persistence baseline 0.54, with wide overlapping intervals](docs/images/test-scores.png)
+
+<sub>Trained with spikes. Average precision measures how well high-volatility days are ranked above normal ones. Always guessing the same class scores 0.20.</sub>
+
+1. **Volatility is partly predictable, but a simple rule captures most of it.** Most models land close to the "same as the last five days" rule.
+2. **For the exact value, Elastic Net had 15% lower error (RMSE) than always predicting the average**: 0.117 against 0.138. The intervals overlap here too.
+3. **Removing spikes showed no clear benefit.** Differences were mostly smaller than the uncertainty and pointed in both directions.
+4. **The best classifier fails when it matters most.** In the 54 test days around a spike, its ROC-AUC is 0.53, close to a coin flip. On the other 319 days it is 0.77.
+
+<details><summary>Exact numbers for the models chosen before the test</summary>
+
+`with_spike` and `non_spike` are the training sets with and without spikes. `test_low` and `test_high` are the 95% interval. Higher is better for `average_precision`, lower for `rmse`.
 
 <!-- BEGIN GENERATED: outputs/modeling/report/tables/test_headline_summary.md -->
 ### Locked headline models: Validation score, one-shot Test score and the best baseline
@@ -25,104 +95,63 @@
 | regression | non_spike | elastic_net | rmse | 0.0643 | 0.1230 | 0.0688 | 0.1859 | 3 of 4 | baseline_train_mean | 0.1400 | yes |
 <!-- END GENERATED -->
 
-คอลัมน์ `validation` คือคะแนนที่ใช้เลือกโมเดล คอลัมน์ `test` คือคะแนนบนข้อมูลที่โมเดลไม่เคยเห็น โดยมีช่วงความเชื่อมั่น 95% อยู่ใน `test_low` ถึง `test_high` และ `best_baseline` คือกฎง่าย ๆ ที่ไม่ต้องฝึก สำหรับ `average_precision` ค่ายิ่งมากยิ่งดี ส่วน `rmse` ค่ายิ่งน้อยยิ่งดี
+</details>
 
-ข้อค้นพบหลักมีสี่ข้อ
+After the course deadline we tried three more ideas: a [kernel perceptron](docs/models/perceptron/KERNEL_EXPERIMENT.md), [transfer learning from 10 other funds](docs/models/transfer_learning/EXPERIMENT.md) and a [Log-HAR model](docs/models/log_har/EXPERIMENT.md). None gave a clear improvement. The test set had already been opened by then, so they are reported separately from the main results.
 
-1. โมเดลทำนายได้ดีกว่าการเดาสุ่มอย่างชัดเจน แต่ดีกว่ากฎง่าย ๆ เพียงเล็กน้อย กฎที่ถือว่า 5 วันข้างหน้าจะผันผวนเท่ากับ 5 วันที่ผ่านมาให้ผลใกล้เคียงกับโมเดลส่วนใหญ่
-2. ยังสรุปไม่ได้ว่าการตัด spike ช่วยหรือทำร้ายโมเดล เพราะผลต่างเล็กกว่าความไม่แน่นอนของการวัดทั้งบน Validation และ Test และทิศทางของผลในสองชุดข้อมูลไม่ตรงกัน
-3. โมเดลทำงานได้ดีในช่วงตลาดปกติ แต่ในช่วงรอบวัน spike โมเดลแยกไม่ออกว่าวันใดจะผันผวนสูง (ROC-AUC ใกล้ 0.5)
-4. โมเดลที่ชนะบน Validation ไม่จำเป็นต้องชนะบน Test เพราะ Validation มีวันผันผวนสูงเพียง 34 วัน ซึ่งน้อยเกินกว่าจะตัดสินผู้ชนะได้
+## Run it
 
-ผลฉบับเต็มอยู่ใน [`notebooks/05_results_comparison.ipynb`](notebooks/05_results_comparison.ipynb) และในรายงาน ส่วนเกณฑ์ที่ใช้นิยาม spike (Q3 + 3 × IQR ของข้อมูลฝึก) และเหตุผลที่เลือกเกณฑ์นี้อยู่ใน [`notebooks/06_spike_analysis.ipynb`](notebooks/06_spike_analysis.ipynb)
-
-## การทดลองเพิ่มเติมหลังส่งงาน
-
-หลังส่งงานและนำเสนอแล้ว เราทดลองเพิ่มอีกสามเรื่องตามคำถามและข้อเสนอแนะที่ได้รับ ทุกการทดลองแยกจากผลหลักของ 19 โมเดล ไม่แก้ข้อมูลหรือผลที่ล็อกไว้ และรันทั้งแบบ `with_spike` และ `non_spike` เนื่องจากข้อมูลชุด Test เคยถูกเปิดไปแล้ว ผล Test ของการทดลองเหล่านี้จึงเป็นผลประเมินภายหลัง (post-hoc) ไม่ใช่ผลที่ล็อกไว้ล่วงหน้า
-
-| การทดลอง | สิ่งที่ทำ | ผลโดยย่อ | บันทึก |
-| --- | --- | --- | --- |
-| RBF Kernel Perceptron | ใช้ kernel แก้ปัญหาที่ Perceptron แบบเส้นตรงไม่ลู่เข้า เพราะข้อมูลสองคลาสแบ่งด้วยเส้นตรงไม่ได้ | ลู่เข้าและทาย Train ถูกทุกแถว แต่อยู่อันดับ 13 และ 14 จาก 16 ทั้งบน Validation และ Test (AP บน Test 0.4416 และ 0.3728) | [`KERNEL_EXPERIMENT.md`](docs/models/perceptron/KERNEL_EXPERIMENT.md) |
-| Transfer learning ด้วย Transformer และ GRU | pretrain แบบ self-supervised บน ETF 10 ตัว ต่อด้วย domain-adaptive pretraining บน QQQ แล้ว fine-tune กับ label ของ QQQ ทั้งหมดเขียนด้วย NumPy รวมถึง autograd | GRU ทำได้ใกล้เคียง MLP (AP บน Test 0.580 เทียบกับ 0.599) ส่วน Transformer แย่กว่า baseline และ pretraining ช่วยได้เฉพาะ Transformer | [`EXPERIMENT.md`](docs/models/transfer_learning/EXPERIMENT.md) |
-| Log-HAR และ pooled-prior transfer | โมเดล HAR ในสเกล log สำหรับงาน regression โดยดึงค่าสัมประสิทธิ์เข้าหาค่าที่ประมาณจาก ETF 10 ตัว | บน Validation ยังไม่ดีกว่า Elastic Net บน Test แบบที่ใช้ prior ได้ RMSE 0.1090 และ 0.1091 เทียบกับ 0.1174 และ 0.1230 ของ Elastic Net แต่ช่วงความเชื่อมั่นของผลต่างยังคร่อมศูนย์ และ prior จากตลาดอื่นแทบไม่ช่วยเมื่อเทียบกับแบบที่ใช้ข้อมูล QQQ อย่างเดียว | [`EXPERIMENT.md`](docs/models/log_har/EXPERIMENT.md) |
-
-รายละเอียดของทั้งสามการทดลองอยู่ในภาคผนวก ง จ และ ฉ ของรายงาน และใน notebook 03, 04 และ 05
-
-## การติดตั้งและรัน
-
-เครื่องที่ใช้ต้องเป็น Windows และมี Python 3.14 กับ Git คำอธิบายอย่างละเอียดและวิธีแก้ปัญหาที่พบบ่อยอยู่ใน [`docs/guides/RUNBOOK.md`](docs/guides/RUNBOOK.md)
+You need Windows, Git and Python 3.14. The raw data is included.
 
 ```bat
-rem 1. สร้าง environment และติดตั้ง library
+git clone https://github.com/Witchaya-Dithiphan/QQQ-Volatility-Forecasting.git
+cd QQQ-Volatility-Forecasting
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-rem 2. สร้างข้อมูลจาก snapshot ที่มากับ repo (ไม่ต้องดาวน์โหลดเพิ่ม)
+rem Build the datasets, then build them again in a separate folder as proof they are repeatable
 .\.venv\Scripts\python.exe -m src.run_data_pipeline --overwrite-generated
 .\.venv\Scripts\python.exe -m src.run_data_pipeline --output-root "tmp\phase1-reproduction" --overwrite-generated
+
+rem Find spikes and build the two training sets
 .\.venv\Scripts\python.exe -m src.run_spike_analysis --reproduced-root "tmp\phase1-reproduction" --overwrite-generated
 
-rem 3. ตรวจว่าทุกส่วนทำงานถูกต้อง (ใช้เวลาราว 10 นาที)
+rem Run the tests (about 10 minutes)
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-ผลของโมเดลที่ฝึกแล้วทั้ง 38 ชุดอยู่ใน repo ใต้ `outputs/modeling/` จึงเปิด notebook 03 ถึง 06 ดูผลได้ทันทีโดยไม่ต้องฝึกใหม่
+The trained models and their results are in the repository, so the [notebooks](notebooks/) can be read without training anything. Commands for training and reports are in the [runbook](docs/guides/RUNBOOK.md) (Thai).
 
-## การดูผลและการทำซ้ำ
+## Limitations
 
-| ต้องการ | คำสั่ง | เวลาโดยประมาณ |
-| --- | --- | --- |
-| ดูผลพร้อมคำอธิบาย | เปิด `notebooks/03_regression.ipynb`, `04_classification.ipynb` และ `05_results_comparison.ipynb` | – |
-| ดูเกณฑ์ spike และเหตุผลที่เลือก | เปิด `notebooks/06_spike_analysis.ipynb` | – |
-| สร้างตารางจัดอันดับและรูปใหม่ | `.\.venv\Scripts\python.exe -m src.ml.run report --variant with_spike` (และ `non_spike`) | 15 วินาที |
-| เทียบ `with_spike` กับ `non_spike` | `.\.venv\Scripts\python.exe -m src.ml.run compare` | 15 วินาที |
-| feature importance และ walk-forward | `.\.venv\Scripts\python.exe -m src.ml.run analyze --variant with_spike` (และ `non_spike`) | 4 นาที |
-| ฝึกโมเดลทั้งหมดใหม่ | `.\.venv\Scripts\python.exe -m src.ml.run train --all --variant with_spike` (และ `non_spike`) | หลายนาที |
-| ปรับตารางในเอกสารให้ตรงกับไฟล์ผล | `.\.venv\Scripts\python.exe -m src.ml.docs_sync` | 30 วินาที |
+- **Small effective sample.** Targets on neighbouring days share four of their five days, so 373 test rows hold far less independent information. The intervals account for this, which is why they are wide.
+- **One fund, one period.** The results may not hold for other assets or years.
+- **The spike comparison is not a clean experiment.** Removing spikes also removes rows and changes the share of high-volatility days.
+- **Batch and local.** The pipeline runs by hand on a fixed file, with no scheduler or database. Poom's [BTC Trading Data Platform](https://github.com/Witchaya-Dithiphan/btc-trading-data-platform) covers those.
+- **Windows only.** Stored fingerprints depend on Windows line endings.
 
-ห้ามรัน `finalize --allow-test` ซ้ำ ข้อมูลชุด Test ถูกอ่านไปแล้วหนึ่งครั้งเมื่อวันที่ 11 ตุลาคม 2026 หลักฐานอยู่ที่ `outputs/modeling/finalize_receipt.json` คำสั่งนี้จะปฏิเสธการรันซ้ำเอง และถ้าฝึกโมเดลใหม่ ไฟล์ผลจะไม่ตรงกับค่าที่ล็อกไว้ใน `outputs/modeling/selection_lock.json` การทดลองเพิ่มเติมทั้งสามก็มีใบรับรองการเปิด Test ของตัวเอง (`test_receipt.json`) และปฏิเสธการรันซ้ำเช่นกัน
+## Repository
 
-## โครงสร้างของ repo
+| Path | What is there |
+|---|---|
+| [`src/`](src/) | The data pipeline |
+| [`src/ml/`](src/ml/) | Models, training, evaluation and the test-set lock |
+| [`tests/`](tests/) | Automated tests |
+| [`data/`](data/) | The raw snapshot and its manifest |
+| [`outputs/`](outputs/) | Saved models, scores, reports and figures |
+| [`notebooks/`](notebooks/) | Data exploration and results, step by step |
+| [`docs/`](docs/README.md) | Documentation index |
+| [`deliverables/`](deliverables/) | Course [report](deliverables/report-pdf.pdf) and slides (Thai) |
 
-| ตำแหน่ง | เนื้อหา |
-| --- | --- |
-| `data/raw/qqq_daily.csv` | ข้อมูลดิบ 2,512 วัน เป็น snapshot ที่ตรึงไว้พร้อมค่า SHA-256 ใน `data/manifests/` ([ดาวน์โหลดจาก Google Drive](https://drive.google.com/file/d/1x4PBm9WrHYX8uxSn_pVoLY7_QOHrTWCR/view?usp=sharing)) |
-| `src/*.py` | data pipeline: ทำความสะอาดข้อมูล สร้าง feature และ target แบ่งข้อมูล และตรวจหา spike |
-| `src/ml/` | โมเดล 19 ตัว (`regression/`, `classification/`, `clustering/`) แกนกลางที่ใช้ร่วมกัน (`core/`) และการทดลองเพิ่มเติม (`transfer_learning/`, `log_har/`) |
-| `src/ml/run.py` | คำสั่ง `train`, `report`, `compare`, `analyze` และ `finalize` |
-| `configs/modeling.json` | รายชื่อโมเดลและช่วงค่าของ hyperparameter ที่ลอง |
-| `outputs/modeling/<variant>/<task>/<model>/` | ผลของแต่ละโมเดล ได้แก่ น้ำหนัก การตั้งค่า คะแนน และค่าทำนาย |
-| `outputs/modeling/report/`, `outputs/modeling/final/` | ตารางสรุปบน Validation และบน Test |
-| `outputs/experiments/` | ผลของการทดลองเพิ่มเติมทั้งสาม รวมถึงข้อมูลราคาของ ETF 10 ตัวที่ใช้ pretrain (`transfer_learning/sources/`) |
-| `outputs/figures/` | รูปทั้งหมด |
-| `notebooks/` | 01–02 ข้อมูลและ feature, 03–05 ผลของโมเดล, 06 เกณฑ์ spike และเหตุผลที่เลือก |
-| `tests/` | ชุดทดสอบอัตโนมัติ รวมถึงการทดสอบที่กันข้อมูลรั่วและกันการอ่าน Test ก่อนเวลา |
-| `deliverables/` | รายงาน (`report.docx`, `report.pdf`) และสไลด์นำเสนอ (`slides.pptx`) |
-| `docs/` | เอกสารประกอบทั้งหมด ดูสารบัญได้ที่ [`docs/README.md`](docs/README.md) |
+scikit-learn and XGBoost are used only to check that the NumPy models give matching results.
 
-## โมเดลทั้ง 19 ตัว
+## Team
 
-| งาน | โมเดล |
-| --- | --- |
-| Regression (4) | `simple_linear`, `multiple_linear`, `polynomial`, `elastic_net` ★ |
-| Classification (13) | `logistic`, `gaussian_nb`, `knn`, `perceptron`, `slp`, `mlp`, `decision_tree`, `random_forest`, `gradient_boosting`, `xgboost`, `adaboost` ★, `stacking`, `svm` |
-| Clustering (2) | `kmeans`, `agglomerative` |
+A two-person project for the Machine Learning course at KMITL, Thailand.
 
-★ คือโมเดลนอกเนื้อหาที่สอน ซึ่งโจทย์กำหนดให้อธิบายกลไกภายในอย่างละเอียด สูตร ช่วงค่าที่ลอง และผลจริงของทุกโมเดลอยู่ใน [`docs/design/MODEL_CARDS.md`](docs/design/MODEL_CARDS.md) ส่วนการตั้งค่าที่ถูกเลือกอยู่ใน `outputs/modeling/report/tables/model_inventory.md`
+| | Main work |
+|---|---|
+| [Poom (Witchaya Dithiphan)](https://github.com/Witchaya-Dithiphan) | Data pipeline: cleaning, features, targets, splitting, spike detection and snapshot checks. Decision tree, random forest and kernel perceptron |
+| [Chern](https://github.com/Nonnnchun) | The other models, training framework, evaluation, test-set lock, data audit and report |
 
-## ข้อจำกัดที่ควรทราบก่อนอ่านตัวเลข
-
-- ตัวอย่างแต่ละแถวไม่เป็นอิสระต่อกัน target ของวันที่ติดกันใช้ข้อมูลช่วงเดียวกันถึง 4 ใน 5 วัน ช่วงความเชื่อมั่นจึงคำนวณด้วย block bootstrap และกว้างกว่าที่จำนวนแถวบ่งบอก
-- ตัวเลขบน Validation เป็นคะแนนที่ใช้เลือกการตั้งค่า จึงลำเอียงไปทางดี ตัวเลขที่ไม่ลำเอียงคือผลบน Test
-- การเทียบ `with_spike` กับ `non_spike` มีปัจจัยปนกัน เพราะการตัดแถวเปลี่ยนจำนวนแถว สัดส่วนคลาส และช่วงตลาดในข้อมูลฝึกไปพร้อมกัน
-- ค่า AP เทียบข้ามชุดข้อมูลไม่ได้ เพราะขึ้นกับสัดส่วนวันผันผวนสูง ซึ่งเป็น 9.2% ใน Validation และ 19.6% ใน Test
-- งานนี้ศึกษาสินทรัพย์เดียวในช่วงเวลาเดียว ผลอาจใช้กับสินทรัพย์หรือช่วงเวลาอื่นไม่ได้
-
-## เอกสารประกอบ
-
-- สารบัญเอกสารทั้งหมด: [`docs/README.md`](docs/README.md)
-- การออกแบบระบบและเหตุผลของการตัดสินใจ: [`docs/design/ARCHITECTURE.md`](docs/design/ARCHITECTURE.md)
-- รายละเอียดของแต่ละโมเดล: [`docs/design/MODEL_CARDS.md`](docs/design/MODEL_CARDS.md)
-- ผลตรวจความถูกต้องของข้อมูล: [`docs/audit/DATA_PIPELINE_AUDIT.md`](docs/audit/DATA_PIPELINE_AUDIT.md)
-- วิธีสร้างรายงานจากต้นฉบับ: [`docs/report/README.md`](docs/report/README.md)
-- โจทย์ของรายวิชา: [`_69-1-01076641_Project-description.pdf`](_69-1-01076641_Project-description.pdf)
+This is a study project, not investment advice.
