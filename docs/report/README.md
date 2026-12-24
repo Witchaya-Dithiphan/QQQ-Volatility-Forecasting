@@ -5,7 +5,7 @@
 | [`REPORT_DRAFT.md`](REPORT_DRAFT.md) | ต้นฉบับของรายงานภาษาไทย ตารางผลในต้นฉบับถูกเติมจากไฟล์ผลโดยอัตโนมัติ |
 | [`TRACEABILITY.md`](TRACEABILITY.md) | ตารางที่จับคู่เกณฑ์การให้คะแนนของโจทย์กับตำแหน่งในรายงานและไฟล์หลักฐาน |
 | [`../../deliverables/report.docx`](../../deliverables/report.docx) | รายงานฉบับ Word ที่สร้างจาก `REPORT_DRAFT.md` และแก้ไขต่อได้ |
-| [`../../deliverables/report.pdf`](../../deliverables/report.pdf) | รายงานฉบับ PDF ที่ส่งออกจากไฟล์ Word |
+| [`../../deliverables/report-pdf.pdf`](../../deliverables/report-pdf.pdf) | รายงานฉบับ PDF ที่ส่งออกจากไฟล์ Word |
 | [`../../deliverables/slides.pptx`](../../deliverables/slides.pptx) | สไลด์นำเสนอ 24 แผ่น พร้อมบทพูดใน speaker notes |
 | [`tools/`](tools/) | สคริปต์ที่ใช้สร้างไฟล์ Word และ PDF |
 | [`../../deliverables/previous_version/`](../../deliverables/previous_version/) | รายงานฉบับก่อนหน้า (`report.docx` และ `report.pdf` จำนวน 44 หน้า) ซึ่งใช้รูปแบบเดิมที่ขึ้นต้นด้วยบทสรุปและแบ่งเป็นหัวข้อ 1 ถึง 10 เนื้อหาและตัวเลขเหมือนฉบับปัจจุบัน ต่างกันเพียงการจัดเรียง ต้นฉบับอยู่ที่ [`../archive/REPORT_DRAFT_previous_format.md`](../archive/REPORT_DRAFT_previous_format.md) |

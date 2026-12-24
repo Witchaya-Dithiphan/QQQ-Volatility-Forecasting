@@ -1,64 +1,40 @@
-# เอกสารประกอบโครงงาน
+# Documentation
 
-หน้านี้เป็นสารบัญของโฟลเดอร์ `docs/` ภาพรวมของโครงงาน ผลโดยสรุป และวิธีติดตั้งอยู่ใน [`README.md`](../README.md) ที่ root ของ repo ส่วนรายงานฉบับสมบูรณ์อยู่ที่ [`deliverables/report.pdf`](../deliverables/report.pdf)
+Start with the [project README](../README.md) for the overview and results. The project was written for a Thai university course, so the detailed documents are in Thai. The pages marked English cover what most visitors need.
 
-## ควรเริ่มอ่านจากที่ใด
+## Where to start
 
-| ผู้อ่าน | เอกสารที่แนะนำ |
-| --- | --- |
-| ผู้ที่ยังไม่คุ้นกับ machine learning และต้องการเข้าใจงานทั้งหมด | [`guides/PROJECT_GUIDE_TH.md`](guides/PROJECT_GUIDE_TH.md) ซึ่งอธิบายตั้งแต่พื้นฐานและมีอภิธานศัพท์ |
-| ผู้ตรวจที่ต้องการดูผล | notebook [`03`](../notebooks/03_regression.ipynb), [`04`](../notebooks/04_classification.ipynb), [`05`](../notebooks/05_results_comparison.ipynb) และ [`06`](../notebooks/06_spike_analysis.ipynb) ตามลำดับ และตารางใต้ `outputs/modeling/report/` |
-| ผู้ที่ต้องการทราบว่าเกณฑ์ spike คืออะไรและเลือกมาอย่างไร | notebook [`06_spike_analysis.ipynb`](../notebooks/06_spike_analysis.ipynb) |
-| ผู้ที่จะรันโค้ดเอง | [`guides/RUNBOOK.md`](guides/RUNBOOK.md) |
-| ผู้ที่ต้องการทราบว่าระบบและโมเดลออกแบบอย่างไร | [`design/ARCHITECTURE.md`](design/ARCHITECTURE.md) แล้วต่อด้วย [`design/MODEL_CARDS.md`](design/MODEL_CARDS.md) |
-| ผู้ที่ต้องการทราบว่าข้อมูลเชื่อถือได้เพียงใด | [`audit/DATA_PIPELINE_AUDIT.md`](audit/DATA_PIPELINE_AUDIT.md) |
+| You want to | Read | Language |
+|---|---|---|
+| Understand the project in a few minutes | [README](../README.md) | English |
+| Review the data engineering | [Data pipeline](DATA_PIPELINE.md) | English |
+| See the results with charts | Notebooks [03](../notebooks/03_regression.ipynb), [04](../notebooks/04_classification.ipynb), [05](../notebooks/05_results_comparison.ipynb), [06](../notebooks/06_spike_analysis.ipynb) | Thai |
+| Run the code or fix a setup problem | [Runbook](guides/RUNBOOK.md) | Thai |
+| Learn everything from zero | [Project guide](guides/PROJECT_GUIDE_TH.md) | Thai |
+| Read the full course report | [Report (PDF)](../deliverables/report-pdf.pdf) | Thai |
 
-## เนื้อหาในแต่ละโฟลเดอร์
+## All documents
 
-### `guides/` คู่มือการใช้งานและคำอธิบาย
+| Document | What is in it |
+|---|---|
+| **Design** | |
+| [Architecture](design/ARCHITECTURE.md) | Structure of `src/ml/` and the reasons behind each design decision |
+| [Model cards](design/MODEL_CARDS.md) | Equations, settings tried and results for all 19 models |
+| **Data audit** (11 October 2026) | |
+| [Pipeline audit](audit/DATA_PIPELINE_AUDIT.md) | Findings, evidence and fixes |
+| [Data flow](audit/DATA_FLOW.md) | Row counts at every step |
+| [Path audit](audit/PATH_AUDIT.md) | File paths, line endings and checksums |
+| [File inventory](audit/FILE_INVENTORY.md) | Every file and its audit result |
+| **Models** | |
+| [Progress index](models/PROGRESS_INDEX.md) | Status of the 19 models and how closely they match the reference libraries |
+| [Model notes](models/README.md) | How each model's development notes are organised |
+| [Kernel perceptron](models/perceptron/KERNEL_EXPERIMENT.md) | Later experiment |
+| [Transfer learning](models/transfer_learning/EXPERIMENT.md) | Later experiment: Transformer and GRU pretrained on 10 other funds |
+| [Log-HAR](models/log_har/EXPERIMENT.md) | Later experiment for the regression task |
+| **Report source** | |
+| [Report draft](report/REPORT_DRAFT.md) | Source text of the course report |
+| [Traceability](report/TRACEABILITY.md) | Course requirements matched to evidence |
+| [Building the report](report/README.md) | How the Word and PDF files are made |
+| [Previous report format](archive/REPORT_DRAFT_previous_format.md) | Archived draft |
 
-| ไฟล์ | เนื้อหา |
-| --- | --- |
-| [`PROJECT_GUIDE_TH.md`](guides/PROJECT_GUIDE_TH.md) | คู่มือฉบับเดียวที่อธิบายงานตั้งแต่ต้นจนจบ ได้แก่ โจทย์ การเตรียมข้อมูล 8 ขั้น การทดลองเรื่อง spike โมเดล 19 ตัว วิธีอ่าน metric ผลบน Validation และ Test ข้อสรุป คำถามที่อาจถูกถาม สูตรพร้อมคำอ่าน และอภิธานศัพท์ |
-| [`RUNBOOK.md`](guides/RUNBOOK.md) | การติดตั้ง environment การรัน data pipeline การฝึกโมเดล การสรุปผล การ finalize และการแก้ปัญหาที่พบบ่อย |
-
-### `design/` การออกแบบ
-
-| ไฟล์ | เนื้อหา |
-| --- | --- |
-| [`ARCHITECTURE.md`](design/ARCHITECTURE.md) | โครงสร้างของ `src/ml/` และบันทึกการตัดสินใจด้านการออกแบบพร้อมเหตุผล (ADR) รวมถึงเกณฑ์การเทียบผลกับ library (ADR-002) |
-| [`MODEL_CARDS.md`](design/MODEL_CARDS.md) | รายละเอียดของโมเดลทั้ง 19 ตัว ได้แก่ สมการ ช่วงค่าที่ลอง library ที่ใช้เทียบ และข้อควรระวังในการเทียบผล |
-
-### `audit/` ผลการตรวจสอบชั้นข้อมูล (11 ตุลาคม 2026)
-
-| ไฟล์ | เนื้อหา |
-| --- | --- |
-| [`DATA_PIPELINE_AUDIT.md`](audit/DATA_PIPELINE_AUDIT.md) | ข้อสรุปของการตรวจ ประเด็นที่พบพร้อมหลักฐาน และสิ่งที่ต้องระบุในรายงาน |
-| [`DATA_FLOW.md`](audit/DATA_FLOW.md) | แผนภาพการไหลของข้อมูลตั้งแต่ข้อมูลดิบ การแบ่งชุด จนถึงชุดข้อมูลสำหรับการทดลอง spike พร้อมจำนวนแถวจริงของแต่ละขั้น |
-| [`PATH_AUDIT.md`](audit/PATH_AUDIT.md) | path ทั้งหมดที่ใช้ รูปแบบการขึ้นบรรทัดใหม่ และ checksum |
-| [`FILE_INVENTORY.md`](audit/FILE_INVENTORY.md) | รายการไฟล์ทั้งหมดพร้อมผลตรวจรายไฟล์ |
-
-### `models/` บันทึกการพัฒนาโมเดล
-
-| ไฟล์ | เนื้อหา |
-| --- | --- |
-| [`models/PROGRESS_INDEX.md`](models/PROGRESS_INDEX.md) | ดัชนีสถานะของโมเดลทั้ง 19 ตัว พร้อมผลการเทียบกับ library |
-| [`models/<name>/MODEL_PROGRESS.md`](models/) | บันทึกของแต่ละโมเดล ได้แก่ ผลจริง ผลการเทียบกับ library ปัญหาที่พบ และวิธีแก้ |
-| [`models/README.md`](models/README.md) | รูปแบบและหลักการเขียนบันทึกของแต่ละโมเดล |
-| [`models/perceptron/KERNEL_EXPERIMENT.md`](models/perceptron/KERNEL_EXPERIMENT.md) | การทดลองเพิ่มเติมหลังส่งงาน: RBF Kernel Perceptron |
-| [`models/transfer_learning/EXPERIMENT.md`](models/transfer_learning/EXPERIMENT.md) | การทดลองเพิ่มเติมหลังนำเสนอ: pretrain Transformer และ GRU บน ETF 10 ตัว แล้วปรับเข้ากับ QQQ |
-| [`models/log_har/EXPERIMENT.md`](models/log_har/EXPERIMENT.md) | การทดลองเพิ่มเติมหลังนำเสนอ: Log-HAR และ pooled-prior transfer สำหรับงาน regression |
-
-### `report/` ต้นฉบับของรายงาน
-
-| ไฟล์ | เนื้อหา |
-| --- | --- |
-| [`REPORT_DRAFT.md`](report/REPORT_DRAFT.md) | ต้นฉบับที่ใช้สร้าง `deliverables/report.docx` และ `report.pdf` |
-| [`TRACEABILITY.md`](report/TRACEABILITY.md) | ตารางที่จับคู่ข้อกำหนดของโจทย์กับหัวข้อในรายงาน สไลด์ และไฟล์หลักฐาน |
-| [`README.md`](report/README.md) | วิธีสร้างรายงานจากต้นฉบับ |
-
-### `archive/` เอกสารฉบับเดิม
-
-| ไฟล์ | เนื้อหา |
-| --- | --- |
-| [`REPORT_DRAFT_previous_format.md`](archive/REPORT_DRAFT_previous_format.md) | ต้นฉบับรายงานรูปแบบเดิม ก่อนปรับเป็นรูปแบบรายงานวิชาการ ไฟล์ที่สร้างจากต้นฉบับนี้อยู่ที่ `deliverables/previous_version/` |
+The README figures are drawn from the saved results by [`images/make_figures.py`](images/make_figures.py).
